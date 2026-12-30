@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groeicurve LO – met uitleg van de leerkracht</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#f5f7fa; --card:#ffffff; --ink:#172b3a; --muted:#5d6f7b; --line:#dbe3e9; --grid:#e8edf1;
+    --navy:#12324a; --accent:#126b8c; --sky:#eaf3f8;
+    --band-a:#f3f7fa; --band-b:#eef5ef;
+    --series-tech:#257de0; --series-qty:#f47230;
+    --good:#1b7f5a; --bad:#b8550f;
+    --lv0:#1b7f5a; --lv1:#5aa85f; --lv2:#e0a526; --lv3:#d9614c;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      color-scheme: dark;
+      --bg:#121619; --card:#191e22; --ink:#e9eef2; --muted:#9aa8b2; --line:#2c353c; --grid:#262e34;
+      --navy:#9cc7de; --accent:#5fb3d6; --sky:#1f2a31;
+      --band-a:#1c2227; --band-b:#1b241e;
+      --series-tech:#338ced; --series-qty:#e76624;
+      --good:#3cb37e; --bad:#e08a4a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
+  header.top{background:linear-gradient(120deg,#12324a,#126b8c);color:#fff;padding:24px 20px 30px}
+  header.top .wrap,main{max-width:1100px;margin:0 auto}
+  header.top h1{margin:0 0 4px;font-size:26px}
+  header.top p{margin:0;opacity:.92;max-width:760px}
+  .privacy{display:inline-block;margin-top:10px;background:rgba(255,255,255,.15);padding:4px 11px;border-radius:999px;font-size:13px}
+  main{padding:0 16px 60px;margin-top:-14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
+  .drop{border:2px dashed #9cc3db;border-radius:12px;padding:20px;text-align:center;background:var(--sky);cursor:pointer}
+  .drop.over{border-color:var(--accent)}
+  .drop small{display:block;color:var(--muted)}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  select,input[type=text]{max-width:100%;font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--card);color:var(--ink)}
+  button{font:inherit;border:0;border-radius:9px;padding:8px 14px;cursor:pointer;background:var(--sky);color:var(--navy);font-weight:600}
+  button.primary{background:var(--accent);color:#fff}
+  button:disabled{opacity:.4;cursor:default}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .msg{font-size:14px;padding:9px 12px;border-radius:9px;margin-top:10px;background:#e3f4ec;color:#145c41}
+  .msg.err{background:#fdecea;color:#8c1d18}
+
+  /* rapport */
+  .report{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:18px}
+  .rhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:14px}
+  .rhead h2{margin:0;font-size:28px;color:var(--navy);letter-spacing:-.4px}
+  .rhead .kicker{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+  .rhead .meta{text-align:right;font-size:13px;color:var(--muted)}
+  .sport{margin-top:16px;break-inside:avoid}
+  .sport h3{margin:0 0 2px;font-size:18px;color:var(--navy)}
+  .sport .summary{font-size:13.5px;color:var(--muted);margin-bottom:8px}
+  .summary b.up{color:var(--good)} .summary b.down{color:var(--bad)} .summary b.eq{color:var(--muted)}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){.charts{grid-template-columns:1fr}}
+  .chart{border:1px solid var(--line);border-radius:10px;padding:8px 10px 4px;position:relative}
+  .chart .ct{font-size:13px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;gap:8px}
+  .chart .ct span{font-weight:400;color:var(--muted)}
+  .chart svg{width:100%;height:auto;display:block}
+  .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 14px #0002;border-radius:8px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap;z-index:5}
+  .tip strong{font-size:14px;display:block;color:var(--ink)}
+  table.crit{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  table.crit th,table.crit td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  table.crit th{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  table.crit td.c{text-align:center;white-space:nowrap}
+  .chip{display:inline-block;min-width:64px;text-align:center;padding:2px 7px;border-radius:999px;color:#fff;font-size:11px;font-weight:600}
+  .chip.na{background:transparent;color:var(--muted);border:1px dashed var(--line);font-weight:400}
+  .now{color:var(--ink);font-size:12px}
+  .note{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);min-height:58px}
+  /* kort rapport */
+  .rhead .year{font-size:14px;color:var(--ink);font-weight:600}
+  .short h4{margin:14px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  table.ov{width:100%;border-collapse:collapse;font-size:13px}
+  table.ov th,table.ov td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+  table.ov th{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  table.ov td.sp{font-weight:700;color:var(--navy);white-space:nowrap}
+  table.ov td.spark{width:190px;padding:2px 8px}
+  table.ov td.spark svg{width:180px;height:38px;display:block}
+  table.ov b.up{color:var(--good)} table.ov b.down{color:var(--bad)} table.ov b.eq{color:var(--muted)}
+  table.ov .unit{color:var(--muted)}
+  .legend{font-size:11.5px;color:var(--muted);margin-top:4px}
+  .legend i{display:inline-block;width:16px;height:3px;background:var(--series-tech);vertical-align:middle;border-radius:2px;margin-right:4px}
+  .cangrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+  @media (max-width:760px){.cangrid{grid-template-columns:1fr}}
+  .can{break-inside:avoid}
+  .can h5{margin:0 0 3px;font-size:13.5px;color:var(--navy)}
+  .can ul{list-style:none;margin:0;padding:0}
+  .can li{display:grid;grid-template-columns:auto 1fr;gap:7px;align-items:start;font-size:12.5px;padding:2px 0}
+  .can li .chip{margin-top:1px}
+  .can li .d{color:var(--muted)}
+  .can li .arr{color:var(--good);font-weight:700}
+  /* overzichtsdocument (één rij per leerling) */
+  .scroll{overflow-x:auto}
+  .wide table.ov td.num{white-space:nowrap}
+  .wide table.ov .when{display:block;font-size:11px;color:var(--muted)}
+  .wide .charts{margin-top:4px}
+  .wide .chart{break-inside:avoid}
+  .wide h4{margin:16px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  table.strip{width:100%;border-collapse:collapse;font-size:13px}
+  table.strip th,table.strip td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:center}
+  table.strip th:first-child,table.strip td:first-child{text-align:left}
+  table.strip td:first-child{font-weight:700;color:var(--navy);white-space:nowrap}
+  table.strip th{font-size:11px;color:var(--muted);font-weight:600}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{border-radius:0;background:transparent;padding:7px 14px}
+  .seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+  #tools h3{margin:0 0 10px;font-size:16px;color:var(--navy)}
+  #tools .lbl,#wOpts .toolbar{margin-top:14px}
+  #tools label{font-size:13px;color:var(--muted);display:flex;gap:7px;align-items:center}
+  #chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
+  #chips button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:500;color:var(--ink)}
+  #chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+  #wWarn{font-size:13px;color:var(--bad);margin-top:8px}
+  .word{margin-top:18px}
+  .report .word h4{margin:0 0 14px}
+  .wtext{white-space:pre-wrap;font-size:15px;line-height:1.6;max-width:75ch;border-radius:8px;color:var(--ink)}
+  #single .wtext{outline:1px dashed var(--line);outline-offset:8px;cursor:text}
+  #single .wtext:focus{outline:2px solid var(--accent)}
+  .sign{margin-top:14px;font-weight:600;color:var(--navy)}
+  #printAll{display:none}
+
+  @media print{
+    @page{size:A4 portrait;margin:9mm}
+    body{background:#fff;color:#172b3a;font-size:10px}
+    :root{color-scheme:light}
+    header.top,.no-print,.tip{display:none!important}
+    main{padding:0;margin:0;max-width:none}
+    .report{border:0;padding:0;margin:0;border-radius:0;break-after:page;page-break-after:always}
+    .rhead{padding-bottom:6px;margin-bottom:6px}
+    .rhead h2{font-size:20px}
+    .sport{margin-top:7px}
+    .sport h3{font-size:13px}
+    .sport .summary{font-size:9.5px;margin-bottom:4px}
+    .charts{grid-template-columns:1fr 1fr;gap:6px}
+    .chart{padding:3px 6px 0}
+    .chart .ct{font-size:9.5px}
+    .chart svg{height:36mm}
+    table.crit{font-size:8.5px;margin-top:4px}
+    table.crit th,table.crit td{padding:2px 4px}
+    table.crit th{font-size:6.8px}
+    .chip{font-size:7.5px;min-width:48px;padding:1px 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .now{font-size:8px}
+    .note{margin-top:8px;min-height:16mm;font-size:9px}
+    .short h4{margin:7px 0 3px;font-size:9px}
+    .rhead .year{font-size:10.5px}
+    table.ov{font-size:9px}
+    table.ov th,table.ov td{padding:1.5px 5px}
+    table.ov th{font-size:7px}
+    table.ov td.spark{width:44mm;padding:1px 4px}
+    table.ov td.spark svg{width:42mm;height:9mm}
+    .legend{font-size:7.5px}
+    .cangrid{gap:3px 12px}
+    .can h5{font-size:9.5px;margin-bottom:1px}
+    .can li{font-size:8px;gap:4px;padding:0.6px 0}
+    .short .note{min-height:42mm}
+    .scroll{overflow:visible}
+    .word{margin-top:10px}
+    .wtext{font-size:11.5px;line-height:1.5;max-width:none;outline:none!important}
+    .sign{margin-top:8px;font-size:11.5px}
+    .wide h4{margin:7px 0 3px;font-size:9px}
+    .wide table.ov .when{font-size:7px}
+    table.strip{font-size:9px} table.strip th{font-size:7.5px}
+    table.strip th,table.strip td{padding:2px 5px}
+    .wide .chart svg{height:auto}
+    body.print-all #single{display:none}
+    body.print-all #printAll{display:block}
+    svg *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1> Groeicurve LO</h1>
+  <p>Per leerling één doorlopende groeicurve van zijn/haar schoolloopbaan, met een persoonlijke uitleg die je zelf kunt bijsturen.</p>
+  <span class="privacy"> Alles gebeurt in je eigen browser. Er worden geen gegevens verstuurd.</span>
+</div></header>
+
+<main>
+  <section class="card no-print">
+    <div class="drop" id="drop"><strong>Klik of sleep het resultatenbestand (.xlsx) hierheen</strong>
+      <small>Eén rij per leerling, met kolommen „naam leerling”, „klas” en tests zoals „beeptest 3.1” (leerjaar 3, meting 1)</small>
+      <input type="file" id="file" accept=".xlsx,.xls" hidden></div>
+    <div id="msg"></div>
+  </section>
+
+  <section class="card no-print" id="controls" hidden>
+    <div class="toolbar">
+      <button id="prev" title="Vorige leerling">◀</button>
+      <select id="student" aria-label="Kies een leerling"></select>
+      <button id="next" title="Volgende leerling">▶</button>
+      <input type="text" id="search" placeholder="Zoek naam of 3A05" aria-label="Zoek een leerling" style="width:170px">
+      <select id="klas" aria-label="Filter op klas"><option value="">Alle klassen</option></select>
+      <select id="mode" aria-label="Soort rapport"><option value="kort">Kort rapport (1 blad)</option><option value="lang">Uitgebreid rapport</option></select>
+      <span style="flex:1"></span>
+      <button class="primary" id="printOne">🖨 Deze leerling afdrukken</button>
+      <button id="printEvery">Alle leerlingen afdrukken</button>
+      <button id="wipe" title="Verwijder de ingelezen gegevens uit deze browser">Gegevens wissen</button>
+    </div>
+    <p class="small muted" style="margin:8px 0 0">Tip: kies in het afdrukvenster „Opslaan als PDF” om een PDF te maken, met één pagina per leerling.</p>
+  </section>
+
+  <section class="card no-print" id="tools" hidden>
+    <h3>Uitleg van de leerkracht</h3>
+    <div class="toolbar">
+      <div class="seg" id="seg" role="group" aria-label="Lengte van de uitleg"><button data-k="kort">Kort</button><button data-k="lang">Lang</button><button data-k="geen">Leeg vak</button></div>
+      <label>Roepnaam <input type="text" id="roep" style="width:130px"></label>
+      <label>Ondertekening <input type="text" id="teacher" placeholder="bv. Meester Victor" style="width:170px"></label>
+    </div>
+    <div id="wOpts">
+      <div class="small muted lbl">Klik aan wat bij deze leerling past, dan komt het in de tekst:</div>
+      <div id="chips"></div>
+      <div class="toolbar">
+        <button id="again">Andere formulering</button><button id="copy">Kopiëren</button><button id="export">Alle teksten naar Excel</button>
+      </div>
+      <p class="small muted" style="margin:8px 0 0">Je kunt de tekst in het rapport zelf aanpassen: klik erin en typ. Alles wordt bewaard in deze browser.</p>
+      <div id="wWarn" role="status"></div>
+    </div>
+  </section>
+
+  <div id="single"></div>
+  <div id="printAll"></div>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const clean = s => String(s??"").trim();
+const fmt = v => v==null ? "–" : String(Math.round(v*10)/10).replace(".", ",");
+const STORE = "groeicurve_lo_v2";
+let DATA = null;
+let MODE = "kort"; try{ MODE = localStorage.getItem("groeicurve_lo_v2_mode") || "kort"; }catch(e){}   // {sports:[], moments:[], students:[]}
+
+/* ================= Inlezen ================= */
+function splitHeader(h){ const p = String(h).split(/\s+[–—-]\s+/); return p.length>=2 ? [clean(p[0]), clean(p.slice(1).join(" – "))] : [null, clean(h)]; }
+function toISO(v){
+  if(v instanceof Date && !isNaN(v)) return new Date(v.getTime()-v.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  if(typeof v==="number"){ const d = XLSX.SSF.parse_date_code(v); return `${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")}`; }
+  const s = clean(v); let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if(m) return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+  return "";
+}
+/* ----- Overzichtsdocument: één rij per leerling, kolommen „test leerjaar.meting” -----
+   Pas hier namen en eenheden aan. Tests die hier niet staan, worden ook gewoon ingelezen. */
+const TESTS = {
+  "beeptest":             {name:"Beeptest", unit:"trap"},
+  "staande vertesprong":  {name:"Staande vertesprong", unit:"cm"},
+  "schaarsprong":         {name:"Schaarsprong", unit:"cm"},
+  "touwspringen":         {name:"Touwspringen", unit:""},
+  "10' test zwemmen":     {name:"10' test zwemmen", unit:""},
+  "afstandszwemmen":      {name:"Afstandszwemmen", unit:"m"},
+  "brevet":               {name:"Zwembrevet", unit:"m", text:true},
+  "badmuts":              {name:"Badmuts", unit:"", text:true}
+};
+const NAME_COLS = ["naam leerling","leerling","naam","naam van de leerling","leerlingen","voornaam en naam","naam en voornaam"];
+const normH = s => norm(s).replace(/[\u2018\u2019\u00b4`\u2032]/g,"'");
+function testColumn(h){                       // "beeptest 3.1" -> test, leerjaar 3, meting 1
+  const t = normH(h); let m = t.match(/^(.*\S)\s+bij start$/);
+  if(m) return {test:m[1], y:0, n:0};
+  m = t.match(/^(.*\S)\s+([1-6])(?:\s*[.,]\s*(\d))?$/);
+  return m ? {test:m[1], y:+m[2], n:m[3]?+m[3]:0} : null;
+}
+function cellValue(v){                        // getal, getal met teken („4,5*”) of enkel tekst/teken
+  if(v==null) return null;
+  if(typeof v==="number") return {n:v, t:fmt(v)};
+  const t = clean(v); if(!t) return null;
+  const m = t.match(/^(\d+(?:[.,]\d+)?)\s*([*?]?)$/);
+  if(m){ const n = +m[1].replace(",","."); return {n, t:fmt(n)+m[2]}; }
+  return {t};
+}
+function findWide(wb){
+  for(const sn of wb.SheetNames){
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:"",blankrows:false});
+    for(let r=0; r<Math.min(rows.length,15); r++){
+      const hdr = rows[r].map(clean), nameI = hdr.findIndex(h=>NAME_COLS.includes(normH(h)));
+      if(nameI<0) continue;
+      const cols = hdr.map((h,i)=>({i, ...testColumn(h)})).filter(c=>c.test);
+      if(cols.length) return {hdr, nameI, cols, rows:rows.slice(r+1)};
+    }
+  }
+  return null;
+}
+function parseWide(w){
+  const klasI = w.hdr.findIndex(h=>["klas","klasnummer","klas en nummer"].includes(normH(h)));
+  const tests = new Map();
+  w.cols.forEach(c=>{
+    let key = c.test; if(!TESTS[key] && TESTS[key.replace(/en$|s$/,"")]) key = key.replace(/en$|s$/,"");
+    if(!tests.has(key)){ const k = TESTS[key]; tests.set(key,{key, name:k?.name || key.charAt(0).toUpperCase()+key.slice(1), unit:k?.unit||"", text:!!k?.text, moments:[]}); }
+    c.key = key; c.mk = c.y+"."+c.n;
+    const T = tests.get(key); if(!T.moments.some(m=>m.key===c.mk)) T.moments.push({key:c.mk, y:c.y, n:c.n});
+  });
+  const students = [], seen = new Set();
+  w.rows.forEach(r=>{
+    let name = clean(r[w.nameI]).replace(/\s+/g," "); if(!name) return;
+    const kc = klasI>=0 ? clean(r[klasI]) : "", m = kc.match(/^(\d)\s*([A-Za-z]+)\s*(\d*)$/);
+    const klas = m ? m[1]+m[2].toUpperCase() : kc;
+    if(seen.has(name)) name += " ("+(kc||students.length+1)+")";
+    seen.add(name);
+    const st = {name, klas:klas?[klas]:[], code:kc, nr:m&&m[3]?+m[3]:null, year:m?+m[1]:null, res:{}};
+    w.cols.forEach(c=>{ const v = cellValue(r[c.i]); if(v) (st.res[c.key] ||= {})[c.mk] = v; });
+    students.push(st);
+  });
+  const order = Object.keys(TESTS), rank = k => { const i = order.indexOf(k); return i<0 ? 99 : i; };
+  const list = [...tests.values()].sort((a,b)=>rank(a.key)-rank(b.key));
+  list.forEach(T=>{ T.moments.sort((a,b)=>a.y-b.y || a.n-b.n);
+    // onbekende test met uitsluitend woorden: als tekst tonen
+    if(!TESTS[T.key]){ const vs = students.flatMap(s=>Object.values(s.res[T.key]||{})); if(vs.length && !vs.some(v=>v.n!=null)) T.text = true; } });
+  students.sort((a,b)=>(a.klas[0]||"").localeCompare(b.klas[0]||"","nl",{numeric:true}) || (a.nr??999)-(b.nr??999) || a.name.localeCompare(b.name,"nl"));
+  return {kind:"wide", tests:list, students};
+}
+
+function parseWorkbook(wb){
+  if(!wb.SheetNames.some(n=>norm(n)==="resultaten")){
+    const w = findWide(wb);
+    if(w){ const d = parseWide(w); if(!d.students.length) throw new Error("De kolomtitels zijn gevonden, maar er staan geen namen onder."); return d; }
+  }
+  const sheet = n => { const k = wb.SheetNames.find(x=>norm(x)===n); return k ? XLSX.utils.sheet_to_json(wb.Sheets[k],{header:1,defval:"",blankrows:false}) : null; };
+  const res = sheet("resultaten") || XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",blankrows:false});
+  const rub = sheet("rubrieken") || [], hv = sheet("hoeveelheden") || [];
+  let levels = ["Uitstekend","Goed","Voldoende","Nog niet"];
+  const sports = new Map();
+  const sp = name => { const k = norm(name); if(!sports.has(k)) sports.set(k,{key:k, name, crit:[], qty:[]}); return sports.get(k); };
+  if(rub.length){
+    levels = rub[0].slice(2).map(clean).filter(Boolean);
+    rub.slice(1).forEach(r=>{ if(clean(r[0]) && clean(r[1])) sp(clean(r[0])).crit.push({name:clean(r[1]), key:norm(r[1]), desc: levels.map((_,i)=>clean(r[i+2]))}); });
+  }
+  const lower = {};
+  hv.slice(1).forEach(r=>{ if(clean(r[0])&&clean(r[1])) lower[norm(r[0])+"|"+norm(r[1])] = ["ja","j","x","1","true"].includes(norm(r[3])); });
+
+  const hdr = res[0].map(clean), idx = n => hdr.findIndex(h=>norm(h)===n);
+  const c = {name:idx("leerling"), klas:idx("klas"), lj:idx("leerjaar"), sy:idx("schooljaar"), mom:idx("moment"), date:idx("datum"), abs:idx("afwezig")};
+  if(c.name<0) throw new Error("Geen kolom „naam leerling” met testkolommen (bv. „beeptest 3.1”) gevonden in dit bestand.");
+  const cols = [];
+  hdr.forEach((h,i)=>{
+    if(Object.values(c).includes(i) || !h) return;
+    const [sname, rest] = splitHeader(h); if(!sname) return;
+    if(/^techniek\b/i.test(rest)) return;                 // wordt hier zelf berekend
+    const s = sp(sname);
+    const m = rest.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+    const known = s.crit.find(x=>x.key===norm(rest));
+    if(known){ cols.push({i, sk:s.key, type:"crit", key:known.key}); return; }
+    if(m || hv.some(r=>norm(r[0])===s.key && norm(r[1])===norm(rest))){
+      const name = m ? m[1].trim() : rest, unit = m ? m[2].trim() : "";
+      let q = s.qty.find(x=>x.key===norm(name));
+      if(!q){ q = {key:norm(name), name, unit, lower: !!lower[s.key+"|"+norm(name)]}; s.qty.push(q); }
+      cols.push({i, sk:s.key, type:"qty", key:q.key}); return;
+    }
+    s.crit.push({name:rest, key:norm(rest), desc:[]}); cols.push({i, sk:s.key, type:"crit", key:norm(rest)});
+  });
+
+  const moments = new Map(), students = new Map();
+  res.slice(1).forEach(r=>{
+    const name = clean(r[c.name]); if(!name) return;
+    const lj = clean(r[c.lj]) || clean(r[c.sy]) || "?", mom = clean(r[c.mom]) || "", date = c.date>=0 ? toISO(r[c.date]) : "";
+    const mk = norm(lj)+"|"+norm(mom);
+    if(!moments.has(mk)) moments.set(mk,{key:mk, lj, mom, sy:clean(r[c.sy]), date});
+    const M = moments.get(mk); if(date && (!M.date || date<M.date)) M.date = date;
+    if(!students.has(name)) students.set(name,{name, klas:[], data:{}});
+    const st = students.get(name);
+    const k = clean(r[c.klas]); if(k && !st.klas.includes(k)) st.klas.push(k);
+    const absent = c.abs>=0 && ["ja","j","x","1","true"].includes(norm(r[c.abs]));
+    const d = st.data[mk] = {absent, crit:{}, qty:{}};
+    if(absent) return;
+    cols.forEach(col=>{
+      const v = r[col.i]; if(v===""||v==null) return;
+      const n = +String(v).replace(",", "."); if(isNaN(n)) return;
+      ((col.type==="crit" ? d.crit : d.qty)[col.sk] ||= {})[col.key] = n;
+    });
+  });
+  const ms = [...moments.values()].sort((a,b)=>(a.date||"").localeCompare(b.date||"") || a.lj.localeCompare(b.lj));
+  const ss = [...students.values()].sort((a,b)=>a.name.localeCompare(b.name,"nl",{numeric:true}));
+  return { levels, sports:[...sports.values()].filter(s=>s.crit.length||s.qty.length), moments:ms, students:ss };
+}
+
+/* ================= Berekeningen ================= */
+const L = () => DATA.levels.length;
+function techScore(d, sk){                 // gemiddelde niveau omgezet naar /10
+  const vals = Object.values(d?.crit?.[sk] || {}); if(!vals.length) return null;
+  const n = vals.length, Lv = L();
+  return (vals.reduce((a,b)=>a+b,0) - n) / ((Lv-1)*n) * 10;
+}
+function levelIndex(score){ const li = L() - Math.round(score); return Math.max(0, Math.min(L()-1, li)); }  // 0 = hoogste
+function levelColor(li){ const n=L(), map4=["--lv0","--lv1","--lv2","--lv3"], map3=["--lv0","--lv2","--lv3"], map2=["--lv0","--lv3"];
+  const m = n===4?map4:n===3?map3:n===2?map2:null; if(m) return `var(${m[li]})`;
+  return `var(${map4[Math.round(li/(n-1)*3)]})`; }
+
+/* ================= Grafiek (SVG) ================= */
+function monotonePath(pts){
+  if(pts.length<2) return "";
+  const n = pts.length, dx=[], dy=[], m=[], t=[];
+  for(let i=0;i<n-1;i++){ dx[i]=pts[i+1].x-pts[i].x; dy[i]=pts[i+1].y-pts[i].y; m[i]=dy[i]/dx[i]; }
+  t[0]=m[0]; t[n-1]=m[n-2];
+  for(let i=1;i<n-1;i++) t[i] = (m[i-1]*m[i]<=0) ? 0 : (m[i-1]+m[i])/2;
+  for(let i=0;i<n-1;i++){ if(m[i]===0){ t[i]=0; t[i+1]=0; continue; } const a=t[i]/m[i], b=t[i+1]/m[i], h=a*a+b*b; if(h>9){ const s=3/Math.sqrt(h); t[i]=s*a*m[i]; t[i+1]=s*b*m[i]; } }
+  let d = `M${pts[0].x},${pts[0].y}`;
+  for(let i=0;i<n-1;i++){ const h=dx[i]/3; d += ` C${pts[i].x+h},${pts[i].y+t[i]*h} ${pts[i+1].x-h},${pts[i+1].y-t[i+1]*h} ${pts[i+1].x},${pts[i+1].y}`; }
+  return d;
+}
+function niceMax(v){ if(v<=0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for(const k of [1,2,2.5,5,10]) if(k*p>=v) return k*p; return 10*p; }
+
+let chartId = 0;
+/* opts: {values:[number|null], color, yMin, yMax, invert, unit, ticks} */
+function chartSVG(opts){
+  const W=520, H=212, pl=38, pr=14, pt=24, pb=46;
+  const ms = opts.moments || DATA.moments, N = ms.length, pw = W-pl-pr, ph = H-pt-pb;
+  const xs = i => pl + pw*(i+0.5)/N;
+  const ys = v => { const f = (v-opts.yMin)/(opts.yMax-opts.yMin); return pt + (opts.invert ? f : 1-f)*ph; };
+  const id = "c"+(++chartId);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label)}" data-chart="${id}">`;
+  // banden per leerjaar
+  const groups=[]; ms.forEach((m,i)=>{ const g=groups[groups.length-1]; if(g && g.lj===m.lj) g.to=i; else groups.push({lj:m.lj, from:i, to:i}); });
+  groups.forEach((g,gi)=>{
+    const x0 = pl+pw*g.from/N, x1 = pl+pw*(g.to+1)/N;
+    s += `<rect x="${x0}" y="${pt-18}" width="${x1-x0}" height="${ph+18}" fill="var(${gi%2?"--band-b":"--band-a"})"/>`;
+    s += `<text x="${(x0+x1)/2}" y="${pt-6}" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--navy)">${esc(g.lj)}</text>`;
+    if(gi>0) s += `<line x1="${x0}" x2="${x0}" y1="${pt-18}" y2="${pt+ph}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>`;
+  });
+  // raster
+  opts.ticks.forEach(v=>{ const y = ys(v);
+    s += `<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>`;
+    s += `<text x="${pl-6}" y="${y+3.5}" text-anchor="end" font-size="10" fill="var(--muted)">${fmt(v)}</text>`; });
+  // x-labels + waarde-rij
+  ms.forEach((m,i)=>{
+    s += `<text x="${xs(i)}" y="${pt+ph+15}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${esc(m.mom || m.date)}</text>`;
+    const v = opts.values[i];
+    s += `<text x="${xs(i)}" y="${pt+ph+33}" text-anchor="middle" font-size="12" font-weight="${i===N-1?700:600}" fill="var(--ink)">${opts.texts ? esc(opts.texts[i]) : v==null?"–":fmt(v)}</text>`;
+  });
+  // curve
+  const pts = opts.values.map((v,i)=>v==null?null:{x:xs(i), y:ys(v), i}).filter(Boolean);
+  if(pts.length>1){
+    const gap = pts.some((p,k)=>k>0 && p.i-pts[k-1].i>1);
+    s += `<path d="${monotonePath(pts)}" fill="none" stroke="${opts.color}" stroke-width="2.5" stroke-linecap="round"/>`;
+  }
+  pts.forEach((p,k)=>{ const last = k===pts.length-1;
+    s += `<circle cx="${p.x}" cy="${p.y}" r="${last?6:4.5}" fill="${opts.color}" stroke="var(--card)" stroke-width="2"/>`; });
+  // hover-zones
+  ms.forEach((m,i)=>{ s += `<rect class="hz" data-i="${i}" data-when="${esc(m.when||"")}" x="${pl+pw*i/N}" y="${pt-18}" width="${pw/N}" height="${ph+18}" fill="transparent"/>`; });
+  s += `<line class="xh" x1="0" x2="0" y1="${pt-18}" y2="${pt+ph}" stroke="var(--muted)" stroke-width="1" opacity="0"/>`;
+  s += `</svg>`;
+  return s;
+}
+
+/* ================= Rapport per leerling ================= */
+function deltaTxt(a, b, lower, unit){
+  if(a==null || b==null) return "";
+  const d = b-a, same = Math.abs(d)<0.05, good = lower ? d<0 : d>0;
+  const cls = same ? "eq" : good ? "up" : "down";
+  return ` <b class="${cls}">(${same?"gelijk":(d>0?"+":"−")+fmt(Math.abs(d))+(unit?" "+esc(unit):"")})</b>`;
+}
+function firstLast(vals){ const f = vals.findIndex(v=>v!=null); let l=-1; vals.forEach((v,i)=>{ if(v!=null) l=i; }); return [f<0?null:vals[f], l<0?null:vals[l], f, l]; }
+
+/* ================= Uitleg van de leerkracht (automatisch, in de browser) =================
+   Alles hieronder is vrij aan te passen: zinnen, tips en opmerkingen. De tekst spreekt de leerling aan met „je”.
+   big = duidelijke vooruitgang, min = kleiner verschil telt als „ongeveer gelijk”. */
+const cm = v=>fmt(v)+" cm", plain = v=>fmt(v), trap = v=>"trap "+fmt(v), mtr = v=>fmt(v)+" m";
+const T_INFO = {
+  "beeptest":            {de:"de beeptest", swim:false, big:1.5, min:0.5, f:trap, did:v=>`haalde je trap ${fmt(v)} op de beeptest`,
+    tips:["start rustig, zoek je eigen tempo en blijf goed doorademen","loop de eerste trappen bewust rustig, zodat je op het einde nog energie over hebt","draai kort aan de lijn en vertrek meteen weer in een rustig tempo"]},
+  "staande vertesprong": {de:"de staande vertesprong", swim:false, big:15, min:3, f:cm, check:true, did:v=>`sprong je ${cm(v)} ver`,
+    tips:["buig diep door je knieën en zwaai je armen krachtig mee naar voren","zet af met twee voeten tegelijk en strek je helemaal uit in de lucht","neem je tijd voor de afzet en laat je armen het voorwerk doen"]},
+  "schaarsprong":        {de:"de schaarsprong", swim:false, big:10, min:3, f:cm, check:true, did:v=>`sprong je ${cm(v)} hoog`,
+    tips:["neem een vlotte aanloop en zwaai je benen één voor één gestrekt over het touw of de lat","tel je passen, zodat je telkens op dezelfde plaats afzet","zwaai je eerste been krachtig omhoog en blijf mooi rechtop"]},
+  "touwspringen":        {de:"het touwspringen", swim:false, big:15, min:3, f:plain, did:v=>`haalde je ${fmt(v)} bij het touwspringen`,
+    tips:["maak kleine sprongetjes en draai het touw vanuit je polsen","hou je ellebogen dicht bij je lichaam en zoek een vast ritme","oefen af en toe enkele minuten thuis of op de speelplaats, dat helpt snel"]},
+  "10' test zwemmen":    {de:"de 10 minutentest zwemmen", swim:true, big:2, min:0.5, f:plain, did:v=>`haalde je ${fmt(v)} op de 10 minutentest zwemmen`,
+    tips:["adem rustig uit onder water en maak lange, kalme slagen","start niet te snel, zodat je het tien minuten kunt volhouden"]},
+  "afstandszwemmen":     {de:"het afstandszwemmen", swim:true, big:200, min:25, f:mtr, floor:100, did:v=>`zwom je ${mtr(v)}`,
+    tips:["zoek een rustig ritme en laat je na elke slag even glijden","verdeel je krachten en blijf rustig uitademen onder water"]}
+};
+/* Aanklikbare opmerkingen: dit kan een meting niet weten, dus dat kiest de leerkracht. */
+const CHIPS = [
+  {id:"inzet",  label:"Goede inzet",        s:["Je inzet in de les is top: je gaat er telkens helemaal voor.","Ik zie elke les hoe goed je je best doet, en daar mag je trots op zijn."]},
+  {id:"sfeer",  label:"Goede sfeer",        s:["Je brengt een fijne sfeer mee in de les.","Met jouw enthousiasme maak je de les leuker voor iedereen."]},
+  {id:"samen",  label:"Werkt goed samen",   s:["Je werkt goed samen en helpt anderen graag vooruit.","Je bent een fijne ploeggenoot, op wie de anderen kunnen rekenen."]},
+  {id:"fair",   label:"Fair play",          s:["Je speelt eerlijk en sportief, ook als het eens tegenzit.","Je hebt respect voor de regels en voor je medespelers. Mooi!"]},
+  {id:"door",   label:"Doorzetter",         s:["Je geeft niet snel op, ook niet als iets moeilijk is.","Je bent een echte doorzetter."]},
+  {id:"durf",   label:"Groeipunt: durven",  s:["Je mag nog wat meer durven, want je kunt meer dan je zelf denkt.","Durf gerust iets nieuws te proberen, fouten maken hoort erbij."]},
+  {id:"focus",  label:"Groeipunt: luisteren", s:["Probeer nog wat beter te luisteren naar de uitleg, dan lukken de oefeningen vlotter.","Als je tijdens de uitleg goed oplet, haal je nog meer uit de les."]},
+  {id:"start",  label:"Groeipunt: inzet",   s:["Ik zou je graag wat vaker voluit zien gaan, want er zit nog meer in.","Probeer elke oefening met volle aandacht te doen, dan zul je zien dat je groeit."]}
+];
+let TXT = {}; try{ TXT = JSON.parse(localStorage.getItem(STORE+"_txt")||"{}"); }catch(e){}
+let ULEG = "kort", TEACHER = ""; try{ ULEG = localStorage.getItem(STORE+"_uleg")||"kort"; TEACHER = localStorage.getItem(STORE+"_teacher")||""; }catch(e){}
+const saveTxt = ()=>{ try{ localStorage.setItem(STORE+"_txt", JSON.stringify(TXT)); }catch(e){} };
+const txtOf = st => TXT[st.name] || {v:0, chips:[], edit:{}};
+const txtFor = st => TXT[st.name] ||= {v:0, chips:[], edit:{}};
+const firstName = st => txtOf(st).roep || st.name.replace(/\s*\(.*\)$/,"").split(" ").pop();
+const PARTICLES = /^(van|vande|vanden|vander|de|den|der|el|al|d'|le|la|ben)$/i;
+function nameUnsure(st){ const p = st.name.split(" "); return p.length>2 && !p.slice(0,-1).some(x=>PARTICLES.test(x)); }
+const hash = s => { let h = 2166136261; for(const c of s){ h ^= c.codePointAt(0); h = Math.imul(h,16777619); } return h>>>0; };
+const andList = a => a.length<2 ? a.join("") : a.slice(0,-1).join(", ")+" en "+a[a.length-1];
+const Cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+
+function facts(st){
+  const out = [], odd = [];
+  DATA.tests.forEach(T=>{
+    const I = T_INFO[T.key], res = st.res[T.key]; if(!I || !res) return;
+    let pts = T.moments.filter(m=>res[m.key]?.n!=null).map(m=>({y:m.y, n:m.n, v:res[m.key].n}));
+    const sorted = pts.map(p=>p.v).filter(v=>v>0).sort((a,b)=>a-b), med = sorted[Math.floor(sorted.length/2)];
+    pts = pts.filter(p=>{                       // vermoedelijke tikfouten niet in de tekst gebruiken
+      const bad = p.v===0 || p.v<(I.floor||0) || (I.check && sorted.length>1 && p.v < med*0.45);
+      if(bad && T.key!=="touwspringen") odd.push(`${T.name} ${p.y}${p.n?"."+p.n:""}: ${fmt(p.v)}`);
+      return !bad; });
+    if(!pts.length) return;
+    const last = pts[pts.length-1], prev = pts[pts.length-2]||null, first = pts[0], before = pts.slice(0,-1).map(p=>p.v);
+    const d = prev ? Math.round((last.v-prev.v)*100)/100 : null, best = Math.max(...pts.map(p=>p.v));
+    out.push({I, key:T.key, pts, last, prev, first, d, best, pb: prev && last.v>Math.max(...before), tot:last.v-first.v,
+      dir: d==null ? "one" : Math.abs(d)<I.min ? "same" : d>0 ? "up" : "down", w: d==null ? 0 : d/I.big});
+  });
+  return {list:out, odd};
+}
+function brevetInfo(st){
+  const T = DATA.tests.find(t=>t.key==="brevet"), res = st.res.brevet; if(!T||!res) return null;
+  const v = T.moments.map(m=>res[m.key]&&{y:m.y, n:res[m.key].n, t:res[m.key].t}).filter(x=>x && !x.t.includes("?") && !x.t.includes("*") && (x.n!=null || x.t.length>2));
+  if(!v.length) return null;
+  const nums = v.filter(x=>x.n!=null);
+  const b = nums.length ? nums.reduce((a,c)=>c.n>a.n?c:a) : v[v.length-1];
+  return {y:b.y, what: b.n!=null ? `${fmt(b.n)} m` : b.t.toLowerCase().replace(/\s*\+\s*(\d+)/," en $1 m").replace(/^(\d+)m$/,"$1 m")};
+}
+function makeText(st, long){
+  const me = txtOf(st), N = firstName(st), used = new Map(), seed = hash(st.name)+me.v*7919;
+  const pick = a => { const k = a[0], u = used.get(k)||0; used.set(k,u+1); return a[(seed + hash(k)%97 + u) % a.length]; };
+  const {list} = facts(st);
+  let cur = list.filter(f=>st.year && f.last.y===st.year); if(!cur.length) cur = list;
+  const main = long ? cur.filter(f=>!f.I.swim) : cur.slice();
+  const pool = main.length ? main : cur;
+  const by = dir => pool.filter(f=>f.dir===dir).sort((a,b)=>b.w-a.w);
+  const ups = by("up"), sames = by("same"), downs = by("down").reverse(), ones = by("one");
+  const ft = f => `van ${f.I.f(f.prev.v)} naar ${f.I.f(f.last.v)}`.replace(/^van (\S+) cm naar/,"van $1 naar").replace(/^van (\S+) m naar/,"van $1 naar");
+  const P = [];                                 // alinea's
+  const A = [];
+  const chipTxt = me.chips.map(id=>CHIPS.find(c=>c.id===id)).filter(Boolean).map(c=>c.s[(seed+hash(c.id))%c.s.length]).join(" ");
+
+  if(!list.length){
+    const s = [`${N}, er zijn nog geen metingen van jou om te bespreken.`, chipTxt, "Ik kijk ernaar uit om samen aan de slag te gaan!"].filter(Boolean).join(" ");
+    return long ? `Dag ${N},\n\n${s.replace(/^[^,]+, er/,"Er")}` : s;
+  }
+  const start = s => long ? s : `${N}, ${s.charAt(0).toLowerCase()+s.slice(1)}`;
+
+  // 1. sterkste punt
+  let hi = null, work = null, allFirst = pool.every(f=>f.dir==="one");
+  if(ups.length){
+    hi = ups[0]; const de = hi.I.de, big = hi.w>=1;
+    A.push(start(pick(big ? [`Bij ${de} heb je een grote stap gezet: ${ft(hi)}.`, `Wat een vooruitgang bij ${de}: je ging ${ft(hi)}!`, `Bij ${de} ben je sterk gegroeid, ${ft(hi)}.`]
+      : [`Bij ${de} ging je vooruit, ${ft(hi)}.`, `Je bent gegroeid bij ${de}: je ging ${ft(hi)}.`, `Bij ${de} heb je een stap vooruit gezet, ${ft(hi)}.`])));
+    A.push(hi.pb ? pick(["Dat is je beste resultaat tot nu toe, proficiat!","Zo goed deed je het nog nooit. Knap!","Daarmee verbeter je je eigen record. Proficiat!"]) : pick(["Goed gedaan!","Knap!","Dat is mooi om te zien."]));
+    const rest = ups.slice(1);
+    if(rest.length){ const r = long ? rest : rest.slice(0,2);
+      A.push(pick([`Ook bij ${andList(r.map(f=>`${f.I.de} (${ft(f)})`))} ging je vooruit.`, `Je groeide ook bij ${andList(r.map(f=>`${f.I.de} (${ft(f)})`))}.`])); }
+  }else if(allFirst){
+    const did = pool.slice(0, long?4:3).map(f=>f.I.did(f.last.v)).map((s,i)=> i? s.replace(/^(\S+) je /,(m,v)=>v+" je ") : s);
+    A.push(start(pick(["We hebben je eerste resultaten opgemeten.","Je eerste resultaten zijn binnen."])));
+    A.push(`Zo ${andList(did)}.`);
+    A.push(pick(["Dit is jouw startpunt, en vanaf hier bouwen we samen verder.","Dat is een mooi vertrekpunt om samen verder op te bouwen."]));
+  }else if(sames.length){
+    hi = sames[0];
+    A.push(start(pick([`Bij ${hi.I.de} hou je je niveau vast met ${hi.I.f(hi.last.v)}.`, `Je blijft stabiel bij ${hi.I.de}, met ${hi.I.f(hi.last.v)}.`])));
+  }else{
+    // overal iets lager: vertrek van wat de leerling al getoond heeft
+    hi = pool.slice().sort((a,b)=>(b.tot/b.I.big)-(a.tot/a.I.big))[0];
+    A.push(start(hi.tot>=hi.I.min && hi.pts.length>2
+      ? `Sinds je eerste meting ben je mooi gegroeid bij ${hi.I.de}: van ${hi.I.f(hi.first.v)} naar ${hi.I.f(hi.last.v)}.`
+      : `Je hebt al laten zien wat je kunt: je beste resultaat bij ${hi.I.de} is ${hi.I.f(hi.best)}.`));
+  }
+  // stabiel
+  const sm = sames.filter(f=>f!==hi);
+  if(sm.length && (long || (ups.length<2 && !(!downs.length && sm.length===1)))){
+    const r = long ? sm : downs.length ? sm.slice(0,1) : sm.slice(1,2);
+    A.push(pick([`Bij ${andList(r.map(f=>`${f.I.de} (${f.I.f(f.last.v)})`))} bleef je ongeveer op hetzelfde niveau.`,`Je resultaat bij ${andList(r.map(f=>`${f.I.de} (${f.I.f(f.last.v)})`))} bleef ongeveer gelijk.`]));
+  }
+  if(long && !allFirst && ones.length) A.push(`Bij ${andList(ones.map(f=>`${f.I.de} (${f.I.f(f.last.v)})`))} hebben we nu een eerste resultaat om op verder te bouwen.`);
+  if(long){ P.push(A.splice(0).join(" ")); }
+
+  // 2. groei over de jaren (enkel lange tekst)
+  if(long){
+    const g = pool.filter(f=>f.pts.length>2 && f.first.y<f.last.y && f.tot>=f.I.big*0.7 && f!==hi).sort((a,b)=>b.tot/b.I.big-a.tot/a.I.big)[0]
+           || pool.filter(f=>f.pts.length>2 && f.first.y<f.last.y && f.tot>=f.I.big*0.7 && ups.includes(f))[0];
+    if(g) P.push(pick([`Als ik verder terugkijk, zie ik hoe ver je al gekomen bent. In het ${g.first.y}e leerjaar ${g.I.did(g.first.v)}. Nu is dat ${g.I.f(g.last.v)}.`,
+      `Kijk ook eens hoe je over de jaren gegroeid bent: in het ${g.first.y}e leerjaar ${g.I.did(g.first.v)}, en nu is dat ${g.I.f(g.last.v)}.`]));
+    // zwemmen
+    const S = [], single = new Map(); let pbSaid = false;
+    const add1 = (y,t)=>single.set(y,[...(single.get(y)||[]),t]);
+    list.filter(f=>f.I.swim && !(pool.includes(f))).forEach(f=>{
+      const yl = f.last.y===st.year ? "dit schooljaar" : `in het ${f.last.y}e leerjaar`;
+      if(!f.prev) add1(f.last.y, f.I.did(f.last.v));
+      else if(f.dir==="up") (S.push(`Bij ${f.I.de} ging je ${ft(f)}${f.last.y===st.year?"":` (${f.last.y}e leerjaar)`}${f.pb&&!pbSaid?", je beste resultaat tot nu toe":""}.`), pbSaid ||= f.pb);
+      else if(f.dir==="same") S.push(`Bij ${f.I.de} bleef je op ${f.I.f(f.last.v)}${f.last.y===st.year?"":` (${f.last.y}e leerjaar)`}.`);
+      else S.push(`${Cap(yl)} ${f.I.did(f.last.v)}. Je beste resultaat is ${f.I.f(f.best)}, dus je weet dat je het kunt.`);
+    });
+    const b = brevetInfo(st);
+    if(b && b.y) add1(b.y, `behaalde je het zwembrevet ${b.what}`);
+    if(b && !b.y) S.push(`Bij de start had je al het zwembrevet ${b.what}.`);
+    [...single].sort((x,y)=>x[0]-y[0]).forEach(([y,a])=>S.push(`${y===st.year?"Dit schooljaar":`In het ${y}e leerjaar`} ${andList(a)}.`));
+    if(S.length) P.push((S.length>1 ? pick(["Ook in het water ben je goed bezig. ","Dan het zwemmen. "].slice(list.some(f=>f.I.swim&&f.dir==="up")?0:1)) : "")+S.join(" "));
+  }
+
+  // 3. werkpunt met tip
+  work = downs[0] || sames.find(f=>f!==hi) || (allFirst ? null : ups.length>1 ? ups[ups.length-1] : null);
+  if(downs.length){
+    const back = work.best>work.last.v ? work.best : null;
+    A.push(pick([`Bij ${work.I.de} lag je resultaat wat lager dan de vorige keer (${ft(work)}).`,`Bij ${work.I.de} ging het deze keer iets minder vlot (${ft(work)}).`]));
+    if(long && back) A.push(pick([`Dat kan gebeuren. Je haalde al ${work.I.f(back)}, dus ik weet dat het erin zit.`,`Geen zorgen: met ${work.I.f(back)} als beste resultaat heb je al bewezen dat je het kunt.`]));
+    A.push(`${pick(["Mijn tip","Een tip"])}: ${pick(work.I.tips)}.`);
+    const o = downs.slice(1);
+    if(long && o.length) A.push(`Ook ${andList(o.map(f=>`${f.I.de} (${ft(f)})`))} ${o.length>1?"kunnen":"kan"} nog wat oefening gebruiken.`);
+  }else if(work){
+    A.push(`${pick([`Wil je nog verder groeien bij ${work.I.de}?`,`Bij ${work.I.de} kun je zeker nog een stap zetten.`])} ${pick(["Mijn tip","Een tip"])}: ${pick(work.I.tips)}.`);
+  }else{
+    const f = pool[seed%pool.length];
+    A.push(`${pick(["Een tip","Mijn tip"])} voor ${f.I.de}: ${pick(f.I.tips)}.`);
+    const g = long && pool.find(x=>x!==f); if(g) A.push(`Voor ${g.I.de} geef ik je ook iets mee: ${pick(g.I.tips)}.`);
+  }
+  if(long) P.push(A.splice(0).join(" "));
+  // 4. persoonlijke opmerkingen + slot
+  const end = pick(ups.length ? ["Doe zo verder!","Blijf zo verder groeien!","Ik ben benieuwd naar je volgende stap!"] : allFirst ? ["Ik kijk uit naar je volgende meting!","Ik geloof in je!","Ik ben benieuwd hoe je zult groeien!"] : ["Ik kijk uit naar je volgende meting!","Samen werken we eraan verder!","Ik geloof in je!"]);
+  if(long){
+    P.push([chipTxt, end.replace(/!$/,`, ${N}!`)].filter(Boolean).join(" "));
+    return `Dag ${N},\n\n`+P.filter(Boolean).join("\n\n");
+  }
+  return [...A, chipTxt, end].filter(Boolean).join(" ");
+}
+const resSig = st => hash(JSON.stringify(st.res));
+const isEdited = (st,k) => txtOf(st).edit[k]!=null;
+const finalText = (st,k) => isEdited(st,k) ? txtOf(st).edit[k].t : makeText(st, k==="lang");
+function noteHTML(st){
+  if(ULEG==="geen") return `<div class="note">Opmerking van de leerkracht:</div>`;
+  return `<section class="word"><h4>Woordje van de leerkracht</h4><div class="wtext" spellcheck="true">${esc(finalText(st,ULEG))}</div><div class="sign">${esc(TEACHER)}</div></section>`;
+}
+function renderTools(st){
+  const box = $("#tools"); if(DATA?.kind!=="wide" || !st){ box.hidden = true; return; }
+  box.hidden = false; const me = txtOf(st), {odd} = facts(st), on = ULEG!=="geen", ed = on && isEdited(st,ULEG);
+  $("#wOpts").hidden = !on;
+  document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.k===ULEG));
+  $("#roep").value = firstName(st); $("#teacher").value = TEACHER;
+  $("#chips").innerHTML = CHIPS.map(c=>`<button type="button" data-id="${c.id}" aria-pressed="${me.chips.includes(c.id)}">${esc(c.label)}</button>`).join("");
+  $("#again").textContent = ed ? "Terug naar automatische tekst" : "Andere formulering";
+  const w = [];
+  if(nameUnsure(st) && !me.roep) w.push(`Controleer de roepnaam: „${esc(firstName(st))}” is afgeleid uit „${esc(st.name)}”.`);
+  if(odd.length) w.push(`Mogelijk een tikfout in Excel, niet gebruikt in de tekst: ${esc(odd.join("; "))}.`);
+  if(ed && me.edit[ULEG].sig!==resSig(st)) w.push("Je paste deze tekst aan toen er nog andere resultaten waren ingelezen. Lees ze nog eens na.");
+  $("#wWarn").innerHTML = on ? w.map(x=>`<div>⚠ ${x}</div>`).join("") : "";
+}
+function wireNote(st){
+  const el = $("#single .wtext"); if(!el) return;
+  el.contentEditable = "true"; try{ el.contentEditable = "plaintext-only"; }catch(e){}
+  el.setAttribute("role","textbox"); el.setAttribute("aria-multiline","true"); el.setAttribute("aria-label","Uitleg van de leerkracht, aanpasbaar");
+  el.addEventListener("input", ()=>{ txtFor(st).edit[ULEG] = {t:el.innerText.replace(/\n$/,""), sig:resSig(st)}; saveTxt(); renderTools(st); });
+}
+const current = () => DATA?.students.find(s=>s.name===$("#student").value);
+function initTools(){
+  $("#seg").onclick = e=>{ const k = e.target.dataset.k; if(!k) return; ULEG = k; try{ localStorage.setItem(STORE+"_uleg",k); }catch(_){} show(current().name); };
+  $("#chips").onclick = e=>{ const id = e.target.dataset.id; if(!id) return; const st = current(), me = txtFor(st), c = CHIPS.find(x=>x.id===id), add = !me.chips.includes(id);
+    me.chips = add ? [...me.chips,id] : me.chips.filter(x=>x!==id);
+    ["kort","lang"].forEach(k=>{ if(!me.edit[k]) return;      // eigen aanpassingen behouden
+      let t = me.edit[k].t; if(add) t = t.replace(/\s*$/," ")+c.s[0]; else c.s.forEach(s=>{ t = t.replace(" "+s,"").replace(s,""); }); me.edit[k].t = t; });
+    saveTxt(); show(st.name); $(`#chips [data-id="${id}"]`).focus(); };
+  $("#again").onclick = ()=>{ const st = current(), me = txtFor(st);
+    if(me.edit[ULEG]){ if(!confirm("Je eigen aanpassingen aan deze tekst gaan verloren. Doorgaan?")) return; delete me.edit[ULEG]; } else me.v++;
+    saveTxt(); show(st.name); };
+  $("#copy").onclick = async ()=>{ const st = current(), b = $("#copy"); let ok = true; const t = finalText(st,ULEG)+(TEACHER?"\n\n"+TEACHER:"");
+    try{ await navigator.clipboard.writeText(t); }catch(e){ const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); ok = document.execCommand("copy"); a.remove(); }
+    b.textContent = ok ? "Gekopieerd ✓" : "Kopiëren lukte niet"; setTimeout(()=>b.textContent="Kopiëren",1500); };
+  $("#roep").onchange = e=>{ const st = current(), v = clean(e.target.value); txtFor(st).roep = v || undefined; saveTxt(); show(st.name); };
+  $("#teacher").onchange = e=>{ TEACHER = clean(e.target.value); try{ localStorage.setItem(STORE+"_teacher",TEACHER); }catch(_){} show(current().name); };
+  $("#export").onclick = ()=>{ const rows = visibleStudents().map(s=>({"naam leerling":s.name, klas:s.code, "korte uitleg":finalText(s,"kort"), "lange uitleg":finalText(s,"lang")}));
+    const ws = XLSX.utils.json_to_sheet(rows); ws["!cols"] = [{wch:28},{wch:8},{wch:80},{wch:120}];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Uitleg"); XLSX.writeFile(wb, `Uitleg LO ${$("#klas").value||"alle klassen"}.xlsx`); };
+}
+
+/* ================= Rapport overzichtsdocument ================= */
+function axisRange(nums){                     // rustige schaal rond de eigen resultaten
+  const lo = Math.min(...nums), hi = Math.max(...nums), pad = Math.max((hi-lo)*0.2, hi*0.08, 0.5);
+  const a = Math.max(0, lo-pad), raw = (hi+pad-a)/4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const st = [1,2,2.5,5,10].map(k=>k*p).find(k=>k>=raw);
+  const y0 = Math.floor(a/st)*st, ticks = []; for(let v=y0; ; v+=st){ ticks.push(v); if(v>=hi+pad*0.5) break; }
+  return {yMin:y0, yMax:ticks[ticks.length-1], ticks};
+}
+const whenTxt = m => m.y===0 ? "bij start" : `${m.y}e leerjaar${m.n?`, meting ${m.n}`:""}`;
+function wideReportHTML(st){
+  const long = MODE==="lang";
+  // van het eerste leerjaar met gegevens tot het huidige leerjaar
+  const ys = Object.values(st.res).flatMap(o=>Object.keys(o).map(k=>+k.split(".")[0])).filter(Boolean);
+  const to = Math.max(st.year||0, ...ys), from = ys.length ? Math.min(...ys) : to;
+  const lj = to ? `${st.year||to}e leerjaar` : "";
+  let h = `<article class="report wide ${long?"":"short"}">
+    <div class="rhead"><div><div class="kicker">${long?"Groeirapport LO":"Rapport LO"}</div><h2>${esc(st.name)}</h2></div>
+    <div class="meta"><div class="year">${esc(lj)}${st.klas[0]?" · "+esc(st.klas[0]):""}${st.nr?" · nr. "+st.nr:""}</div>
+    ${from<to?`Gevolgd van het ${from}e tot het ${to}e leerjaar`:""}</div></div>`;
+  let rows = "", charts = "", strips = "", signs = false;
+  const val = (p,u) => p ? `<b>${esc(p.t)}</b>${u?` <span class="unit">${esc(u)}</span>`:""}<span class="when">${esc(p.when)}</span>` : "–";
+  DATA.tests.forEach(T=>{
+    const res = st.res[T.key]; if(!res) return;
+    if(T.text){
+      const ms = T.moments.filter(m=>res[m.key] || (m.y>=from && m.y<=to));
+      strips += `<div class="scroll"><table class="strip"><thead><tr><th></th>${ms.map(m=>`<th>${m.y===0?"Start":m.n?m.y+"."+m.n:m.y+"e lj"}</th>`).join("")}</tr></thead><tbody><tr><td>${esc(T.name)}</td>${ms.map(m=>{ const v=res[m.key]; if(v && v.n==null && v.t.length===1) signs = true;
+        return `<td>${v?esc(v.t)+(v.n!=null&&T.unit?" "+esc(T.unit):""):"–"}</td>`; }).join("")}</tr></tbody></table></div>`;
+      return;
+    }
+    const ms = T.moments.filter(m=>m.y>=from && m.y<=to).map(m=>({...m, lj:`${m.y}e lj`, mom:m.n?m.y+"."+m.n:" ", when:whenTxt(m)}));
+    const cells = ms.map(m=>res[m.key]||null), vals = cells.map(c=>c?.n ?? null);
+    if(cells.some((c,i)=>c && (long || c.n!=null || !vals.some(v=>v!=null)) && !/^[\d,]+$/.test(c.t))) signs = true;
+    const pts = ms.map((m,i)=>vals[i]==null?null:{v:vals[i], t:cells[i].t, when:m.when}).filter(Boolean);
+    if(!pts.length){                          // enkel tekens (bv. *, A): wel tonen, geen curve
+      const seen = ms.map((m,i)=>cells[i]?`${m.y}${m.n?"."+m.n:""}: ${esc(cells[i].t)}`:"").filter(Boolean).join(" · ");
+      rows += `<tr><td class="sp">${esc(T.name)}</td><td colspan="5" class="unit">nog geen score (${seen})</td></tr>`; return;
+    }
+    const first = pts[0], last = pts[pts.length-1], prev = pts.length>1 ? pts[pts.length-2] : null;
+    const nums = pts.map(p=>p.v);
+    const delta = (a,b) => a ? deltaTxt(a.v,b.v,false,T.unit).replace(/[()]/g,"") : "–";
+    if(!long) rows += `<tr><td class="sp">${esc(T.name)}</td><td class="spark">${sparkSVG(vals,"var(--series-tech)",...(Math.min(...nums)===Math.max(...nums)?[nums[0]-1,nums[0]+1]:[Math.min(...nums),Math.max(...nums)]),false,ms)}</td><td class="num">${prev?val(first,T.unit):"–"}</td><td class="num">${val(last,T.unit)}</td><td class="num">${delta(prev,last)}</td><td class="num">${prev?delta(first,last):"–"}</td></tr>`;
+    else charts += `<div class="chart" data-unit="${esc(T.unit)}" data-name="${esc(T.name)}"><div class="ct">${esc(T.name)} <span>${T.unit?esc(T.unit)+" · ":""}${prev?"totale groei"+deltaTxt(first.v,last.v,false,""):"één meting"}</span></div>${chartSVG({label:T.name, moments:ms, values:vals, texts:cells.map(c=>c?c.t:"–"), color:"var(--series-tech)", ...axisRange(nums)})}</div>`;
+  });
+  if(long){
+    if(charts) h += `<div class="charts">${charts}</div>`;
+    if(rows) h += `<table class="ov" style="margin-top:12px"><tbody>${rows}</tbody></table>`;
+  }else if(rows) h += `<h4>Overzicht</h4><div class="scroll"><table class="ov"><thead><tr><th>Test</th><th>Groeicurve</th><th>Eerste meting</th><th>Laatste meting</th><th>Sinds vorige</th><th>Totale groei</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  if(strips) h += `<h4>Zwemmen: behaald niveau</h4>${strips}`;
+  if(!rows && !charts && !strips) h += `<p class="muted">Voor deze leerling zijn nog geen resultaten ingevuld.</p>`;
+  if(signs) h += `<div class="legend">Tekens en letters (zoals *, A, G of /) zijn overgenomen uit het Excel-bestand. Zonder getal tellen ze niet mee in de curve.</div>`;
+  return h + noteHTML(st) + `</article>`;
+}
+
+function reportHTML(st){ if(DATA.kind==="wide") return wideReportHTML(st); return MODE==="lang" ? longReportHTML(st) : shortReportHTML(st); }
+
+/* kleine groeicurve over alle jaren (techniek of hoeveelheid) */
+function sparkSVG(vals, color, yMin, yMax, invert, moments){
+  const W=180, H=38, px=5, py=5, N=vals.length, ms=moments||DATA.moments;
+  const xs = i => px + (W-2*px)*(N<2?0.5:i/(N-1));
+  const ys = v => { const f=(v-yMin)/((yMax-yMin)||1); return py + (invert?f:1-f)*(H-2*py); };
+  let s = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  ms.forEach((m,i)=>{ if(i>0 && ms[i-1].lj!==m.lj){ const x=(xs(i-1)+xs(i))/2; s+=`<line x1="${x}" x2="${x}" y1="1" y2="${H-1}" stroke="var(--grid)" stroke-width="1"/>`; } });
+  const pts = vals.map((v,i)=>v==null?null:{x:xs(i),y:ys(v)}).filter(Boolean);
+  if(pts.length>1) s += `<path d="${monotonePath(pts)}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/>`;
+  pts.forEach((p,k)=>{ const last=k===pts.length-1; s+=`<circle cx="${p.x}" cy="${p.y}" r="${last?3.6:2}" fill="${color}"${last?` stroke="var(--card)" stroke-width="1.2"`:""}/>`; });
+  return s + `</svg>`;
+}
+function shortReportHTML(st){
+  const ms = DATA.moments;
+  // huidig schooljaar = laatste leerjaar waarin deze leerling gegevens heeft
+  let lastI = -1; ms.forEach((m,i)=>{ if(st.data[m.key]) lastI = i; });
+  const curLj = lastI>=0 ? ms[lastI].lj : (ms[ms.length-1]?.lj || "");
+  const yearIdx = ms.map((m,i)=>m.lj===curLj?i:-1).filter(i=>i>=0);
+  const sy = ms[yearIdx[0]]?.sy || "";
+  const inYear = vals => { const v = yearIdx.map(i=>vals[i]); const [a,b,f,l] = firstLast(v); return {a,b,two: f>=0 && l>f}; };
+  const span = [...new Set(ms.filter(m=>st.data[m.key]).map(m=>m.lj))];
+  const klasNu = st.klas[st.klas.length-1] || "";
+  let h = `<article class="report short">
+    <div class="rhead"><div><div class="kicker">Rapport LO</div><h2>${esc(st.name)}</h2></div>
+    <div class="meta"><div class="year">${esc(curLj)}${klasNu?" · "+esc(klasNu):""}${sy?" · "+esc(sy):""}</div>
+    ${span.length>1?`Gevolgd van ${esc(span[0])} tot ${esc(span[span.length-1])}`:""}</div></div>`;
+
+  // overzicht
+  let rowsH = "", cans = "";
+  DATA.sports.forEach(sp=>{
+    const tech = ms.map(m=>techScore(st.data[m.key], sp.key));
+    const hasTech = tech.some(v=>v!=null);
+    const q = sp.qty.map(q=>({q, vals: ms.map(m=>st.data[m.key]?.qty?.[sp.key]?.[q.key] ?? null)})).find(x=>x.vals.some(v=>v!=null));
+    if(!hasTech && !q) return;
+    let spark = "";
+    if(hasTech) spark = sparkSVG(tech, "var(--series-tech)", 0, 10, false);
+    else { const nums=q.vals.filter(v=>v!=null); spark = sparkSVG(q.vals, "var(--series-qty)", Math.min(...nums), Math.max(...nums), q.q.lower); }
+    let techTxt = "–", lvl = "";
+    if(hasTech){ const y = inYear(tech);
+      if(y.b!=null) techTxt = y.two ? `${fmt(y.a)} → <b>${fmt(y.b)}</b><span class="unit">/10</span>${deltaTxt(y.a,y.b,false,"")}` : `<b>${fmt(y.b)}</b><span class="unit">/10</span>`;
+      if(y.b!=null){ const li = levelIndex(y.b/10*(L()-1)+1); lvl = `<span class="chip" style="background:${levelColor(li)}">${esc(DATA.levels[li])}</span>`; } }
+    let qTxt = "–";
+    if(q){ const y = inYear(q.vals), u = q.q.unit?` <span class="unit">${esc(q.q.unit)}</span>`:"";
+      if(y.b!=null) qTxt = `<span class="unit">${esc(q.q.name)}:</span> ` + (y.two ? `${fmt(y.a)} → <b>${fmt(y.b)}</b>${u}${deltaTxt(y.a,y.b,q.q.lower,q.q.unit)}` : `<b>${fmt(y.b)}</b>${u}`); }
+    rowsH += `<tr><td class="sp">${esc(sp.name)}</td><td class="spark">${spark}</td><td>${techTxt}</td><td>${lvl}</td><td>${qTxt}</td></tr>`;
+
+    // wat ik nu kan: laatste niveau per criterium in dit schooljaar
+    if(sp.crit.length && hasTech){
+      const items = sp.crit.map(c=>{
+        const v = yearIdx.map(i=>{ const d=st.data[ms[i].key]; return d && !d.absent ? d.crit?.[sp.key]?.[c.key] ?? null : null; });
+        const [a,b,f,l] = firstLast(v); if(b==null) return "";
+        const li = levelIndex(b), up = l>f && b>a;
+        return `<li><span class="chip" style="background:${levelColor(li)}">${esc(DATA.levels[li])}</span><span><b>${esc(c.name)}</b>${up?` <span class="arr" title="vooruitgang dit schooljaar">↑</span>`:""}${c.desc[li]?` <span class="d">– ${esc(c.desc[li])}</span>`:""}</span></li>`;
+      }).join("");
+      if(items) cans += `<div class="can"><h5>${esc(sp.name)}</h5><ul>${items}</ul></div>`;
+    }
+  });
+  h += `<h4>Overzicht ${esc(curLj)}</h4><table class="ov"><thead><tr><th>Sport</th><th>Groei sinds ${esc(span[0]||"")}</th><th>Techniek dit jaar</th><th>Niveau</th><th>Meting dit jaar</th></tr></thead><tbody>${rowsH}</tbody></table>
+    <div class="legend"><i></i>techniekscore op 10, van ${esc(span[0]||"")} tot nu · begin → einde van het schooljaar</div>`;
+  if(cans) h += `<h4>Wat ik nu kan</h4><div class="cangrid">${cans}</div><div class="legend"><span style="color:var(--good);font-weight:700">↑</span> = vooruitgang tijdens dit schooljaar</div>`;
+  h += `<div class="note">Opmerking van de leerkracht:</div></article>`;
+  return h;
+}
+
+function longReportHTML(st){
+  const ms = DATA.moments;
+  const span = [...new Set(ms.map(m=>m.lj))];
+  let h = `<article class="report">
+    <div class="rhead"><div><div class="kicker">Groeirapport LO</div><h2>${esc(st.name)}</h2></div>
+    <div class="meta">${esc(st.klas.join(" → "))}<br>${esc(span.join(" → "))}</div></div>`;
+  DATA.sports.forEach(sp=>{
+    const tech = ms.map(m=>techScore(st.data[m.key], sp.key));
+    const hasTech = tech.some(v=>v!=null);
+    const qtys = sp.qty.map(q=>({q, vals: ms.map(m=>st.data[m.key]?.qty?.[sp.key]?.[q.key] ?? null)})).filter(x=>x.vals.some(v=>v!=null));
+    if(!hasTech && !qtys.length) return;
+    // samenvatting
+    const parts = [];
+    if(hasTech){ const [a,b] = firstLast(tech); parts.push(`Techniek ${fmt(a)} → <b>${fmt(b)}</b>/10${deltaTxt(a,b,false,"")}`); }
+    qtys.forEach(({q,vals})=>{ const [a,b] = firstLast(vals); parts.push(`${esc(q.name)} ${fmt(a)} → <b>${fmt(b)}</b> ${esc(q.unit)}${deltaTxt(a,b,q.lower,q.unit)}`); });
+    h += `<section class="sport"><h3>${esc(sp.name)}</h3><div class="summary">${parts.join(" &nbsp;·&nbsp; ")}</div><div class="charts">`;
+    if(hasTech){
+      h += `<div class="chart" data-unit="/10" data-name="Techniek"><div class="ct">Techniek <span>score op 10</span></div>${chartSVG({label:`Techniek ${sp.name}`, values:tech, color:"var(--series-tech)", yMin:0, yMax:10, ticks:[0,2.5,5,7.5,10]})}</div>`;
+    }
+    qtys.slice(0, hasTech?1:2).forEach(({q,vals})=>{
+      const nums = vals.filter(v=>v!=null);
+      let yMin, yMax, ticks;
+      if(q.lower){ const lo = Math.min(...nums), hi = Math.max(...nums), pad = Math.max(0.3,(hi-lo)*0.25);
+        yMin = Math.floor((lo-pad)*2)/2; yMax = Math.ceil((hi+pad)*2)/2; const st5=(yMax-yMin)/4; ticks=[0,1,2,3,4].map(k=>yMin+st5*k); }
+      else { yMin = 0; yMax = niceMax(Math.max(...nums)*1.1); ticks=[0,1,2,3,4].map(k=>yMax*k/4); }
+      h += `<div class="chart" data-unit="${esc(q.unit)}" data-name="${esc(q.name)}"><div class="ct">${esc(q.name)} <span>${esc(q.unit)}${q.lower?" · hoger in de grafiek = sneller":""}</span></div>${chartSVG({label:`${q.name} ${sp.name}`, values:vals, color:"var(--series-qty)", yMin, yMax, invert:q.lower, ticks})}</div>`;
+    });
+    h += `</div>`;
+    // criteria-tabel
+    if(sp.crit.length && hasTech){
+      h += `<table class="crit"><thead><tr><th>Criterium</th>${ms.map(m=>`<th class="c">${esc(m.lj.replace(/\s*leerjaar/i," lj"))}<br>${esc(m.mom)}</th>`).join("")}<th>Wat ik nu kan</th></tr></thead><tbody>`;
+      sp.crit.forEach(c=>{
+        let lastLi = null;
+        const cells = ms.map(m=>{ const d = st.data[m.key];
+          if(d?.absent) return `<td class="c"><span class="chip na">afwezig</span></td>`;
+          const v = d?.crit?.[sp.key]?.[c.key]; if(v==null) return `<td class="c"><span class="chip na">–</span></td>`;
+          const li = levelIndex(v); lastLi = li;
+          return `<td class="c"><span class="chip" style="background:${levelColor(li)}">${esc(DATA.levels[li])}</span></td>`; }).join("");
+        const now = lastLi!=null && c.desc[lastLi] ? esc(c.desc[lastLi]) : "";
+        h += `<tr><td><b>${esc(c.name)}</b></td>${cells}<td class="now">${now}</td></tr>`;
+      });
+      h += `</tbody></table>`;
+    }
+    h += `</section>`;
+  });
+  h += `<div class="note">Opmerking van de leerkracht:</div></article>`;
+  return h;
+}
+
+/* ================= Interactie ================= */
+function wireCharts(root){
+  const tip = $("#tip");
+  root.querySelectorAll(".chart").forEach(box=>{
+    const svg = box.querySelector("svg"), xh = svg.querySelector(".xh");
+    svg.querySelectorAll(".hz").forEach(z=>{
+      const show = ev => {
+        const i = +z.dataset.i, m = z.dataset.when ? null : DATA.moments[i];
+        const valTxt = svg.querySelectorAll("text")[0] && [...svg.querySelectorAll("text")].filter(t=>+t.getAttribute("font-size")===12)[i].textContent;
+        const x = +z.getAttribute("x") + +z.getAttribute("width")/2;
+        xh.setAttribute("x1",x); xh.setAttribute("x2",x); xh.setAttribute("opacity","0.6");
+        tip.replaceChildren();
+        const strong = document.createElement("strong"); strong.textContent = valTxt + (/^\d/.test(valTxt) && box.dataset.unit ? (box.dataset.unit.startsWith("/")?"":" ") + box.dataset.unit : "");
+        const sub = document.createElement("div"); sub.textContent = z.dataset.when ? `${box.dataset.name} · ${z.dataset.when}` : `${box.dataset.name} · ${m.lj} · ${m.mom}${m.date?" ("+m.date.split("-").reverse().join("/")+")":""}`;
+        tip.append(strong, sub); tip.style.display="block";
+        const r = svg.getBoundingClientRect(), px = r.left + x/520*r.width + window.scrollX;
+        tip.style.left = Math.min(px+12, window.scrollX+document.documentElement.clientWidth-tip.offsetWidth-8)+"px";
+        tip.style.top = (r.top + window.scrollY + 10)+"px";
+      };
+      z.addEventListener("pointermove", show); z.addEventListener("pointerenter", show);
+      z.addEventListener("pointerleave", ()=>{ tip.style.display="none"; xh.setAttribute("opacity","0"); });
+    });
+  });
+}
+function visibleStudents(){ const k = $("#klas").value; return DATA.students.filter(s=>!k || s.klas.includes(k)); }
+function show(name){
+  const st = DATA.students.find(s=>s.name===name) || visibleStudents()[0]; if(!st) return;
+  $("#student").value = st.name;
+  $("#single").innerHTML = reportHTML(st); wireCharts($("#single")); renderTools(st); if(DATA.kind==="wide") wireNote(st);
+  try{ localStorage.setItem(STORE+"_sel", st.name); }catch(e){}
+}
+function fillControls(){
+  const klassen = [...new Set(DATA.students.flatMap(s=>s.klas))].sort((a,b)=>a.localeCompare(b,"nl",{numeric:true}));
+  $("#klas").innerHTML = `<option value="">Alle klassen</option>` + klassen.map(k=>`<option>${esc(k)}</option>`).join("");
+  fillStudents();
+  $("#controls").hidden = false;
+}
+function fillStudents(){
+  const list = visibleStudents();
+  $("#printEvery").textContent = $("#klas").value ? `Klas ${$("#klas").value} afdrukken (${list.length})` : `Alle leerlingen afdrukken (${list.length})`;
+  $("#student").innerHTML = list.map(s=>`<option value="${esc(s.name)}">${s.code?esc(s.code)+" · "+esc(s.name):esc(s.name)+(s.klas.length?" ("+esc(s.klas.join(" → "))+")":"")}</option>`).join("");
+}
+function step(d){ const list = visibleStudents(), i = list.findIndex(s=>s.name===$("#student").value); const n = list[(i+d+list.length)%list.length]; if(n) show(n.name); }
+
+async function loadFile(f){
+  try{
+    const buf = new Uint8Array(await f.arrayBuffer());
+    const wb = XLSX.read(buf, {type:"array", cellDates:true});
+    DATA = parseWorkbook(wb);
+    try{ localStorage.setItem(STORE, JSON.stringify(DATA)); }catch(e){}
+    $("#msg").innerHTML = DATA.kind==="wide"
+      ? `<div class="msg">${esc(f.name)}: ${DATA.students.length} leerlingen in ${new Set(DATA.students.flatMap(s=>s.klas)).size} klassen ingelezen. Tests: ${esc(DATA.tests.map(t=>t.name).join(", "))}.</div>`
+      : `<div class="msg">${esc(f.name)}: ${DATA.students.length} leerlingen, ${DATA.moments.length} evaluatiemomenten, sporten: ${esc(DATA.sports.map(s=>s.name).join(", "))}.</div>`;
+    fillControls(); show(DATA.students[0]?.name);
+  }catch(e){ console.error(e); $("#msg").innerHTML = `<div class="msg err">${esc(e.message || "Kon het bestand niet lezen.")}</div>`; }
+}
+
+const drop = $("#drop"), fi = $("#file");
+drop.onclick = ()=>fi.click();
+fi.onchange = e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); fi.value=""; };
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop", e=>{ const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
+$("#student").onchange = e=>show(e.target.value);
+$("#mode").value = MODE;
+$("#mode").onchange = e=>{ MODE = e.target.value; try{ localStorage.setItem(STORE+"_mode", MODE); }catch(_){} show($("#student").value); };
+$("#prev").onclick = ()=>step(-1); $("#next").onclick = ()=>step(1);
+$("#klas").onchange = ()=>{ fillStudents(); show(visibleStudents()[0]?.name); };
+$("#search").addEventListener("keydown", e=>{ if(e.key!=="Enter") return; const q = norm(e.target.value); if(!q) return;
+  let list = visibleStudents(); const match = s=>norm(s.code)===q || norm(s.name).includes(q);
+  if(DATA.kind==="wide" && !list.some(match) && DATA.students.some(match)){ $("#klas").value=""; fillStudents(); list = DATA.students; }
+  const hit = list.find(s=>s.code && norm(s.code)===q) || list.find(s=>norm(s.name)===q || norm(s.name).endsWith(" "+q)) || list.find(s=>norm(s.name).includes(q)); if(hit) show(hit.name); });
+document.addEventListener("keydown", e=>{ if(!DATA || ["INPUT","SELECT"].includes(document.activeElement.tagName) || document.activeElement.isContentEditable) return; if(e.key==="ArrowRight") step(1); if(e.key==="ArrowLeft") step(-1); });
+$("#printOne").onclick = ()=>{ document.body.classList.remove("print-all"); window.print(); };
+$("#printEvery").onclick = ()=>{
+  $("#printAll").innerHTML = visibleStudents().map(reportHTML).join("");
+  document.body.classList.add("print-all");
+  setTimeout(()=>window.print(), 50);
+};
+$("#wipe").onclick = ()=>{ if(!confirm("Alle ingelezen resultaten en aangepaste teksten uit deze browser verwijderen?")) return; TXT = {}; $("#tools").hidden = true; try{ [STORE,STORE+"_sel",STORE+"_txt"].forEach(k=>localStorage.removeItem(k)); }catch(e){}
+  DATA = null; $("#controls").hidden = true; $("#single").innerHTML = ""; $("#msg").innerHTML = `<div class="msg">De gegevens zijn uit deze browser verwijderd.</div>`; };
+window.addEventListener("afterprint", ()=>{ document.body.classList.remove("print-all"); $("#printAll").innerHTML=""; });
+
+initTools();
+try{ const saved = JSON.parse(localStorage.getItem(STORE)||"null"); if(saved && saved.students){ DATA = saved; fillControls(); show(localStorage.getItem(STORE+"_sel")); } }catch(e){}
+</script>
+</body>
+</html>
